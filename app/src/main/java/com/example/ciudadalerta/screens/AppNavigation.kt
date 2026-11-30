@@ -1,5 +1,6 @@
 package com.example.ciudadalerta.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -117,8 +118,12 @@ fun AppNavigation(
 
     // Pantalla pequeña: barra inferior. Pantalla grande: menú lateral y lista + detalle
     val tamano = rememberTamanoPantalla()
-    val usarMenuLateral = tamano != TamanoPantalla.COMPACTA
-    val dosPaneles = tamano == TamanoPantalla.EXPANDIDA
+    val altoCompacto = rememberAltoCompacto()
+    // Menú lateral en pantallas anchas. Si hay poco alto (celular en horizontal) se queda la
+    // barra inferior para que quepan todos los botones.
+    val usarMenuLateral = tamano != TamanoPantalla.COMPACTA && !altoCompacto
+    // Lista y detalle lado a lado cuando hay ancho suficiente para los dos paneles
+    val dosPaneles = rememberDosPaneles()
     val mostrarMenu = rutaActual in rutasConBarra
     val items = if (esAdmin) itemsAdmin else itemsCiudadano
     val usuarioId = usuario?.id ?: 0
@@ -204,8 +209,7 @@ fun AppNavigation(
                         dosPaneles = dosPaneles,
                         esAdmin = esAdmin,
                         usuarioId = usuarioId,
-                        onAbrirDetalle = abrirDetalle,
-                        onEditar = abrirEditar
+                        onAbrirDetalle = abrirDetalle
                     ) { seleccionado, onClick ->
                         ListaScreen(
                             usuarioId = usuarioId,
@@ -215,10 +219,16 @@ fun AppNavigation(
                     }
                 }
                 composable(Rutas.NOTIFICACIONES) {
-                    ContenidoCentrado {
+                    ListaConDetalle(
+                        dosPaneles = dosPaneles,
+                        esAdmin = esAdmin,
+                        usuarioId = usuarioId,
+                        onAbrirDetalle = abrirDetalle
+                    ) { seleccionado, onClick ->
                         NotificacionesScreen(
                             notificacionViewModel = notificacionViewModel,
-                            onAbrirReporte = abrirDetalle
+                            onAbrirReporte = onClick,
+                            reporteSeleccionado = seleccionado
                         )
                     }
                 }
@@ -229,8 +239,7 @@ fun AppNavigation(
                         dosPaneles = dosPaneles,
                         esAdmin = esAdmin,
                         usuarioId = usuarioId,
-                        onAbrirDetalle = abrirDetalle,
-                        onEditar = abrirEditar
+                        onAbrirDetalle = abrirDetalle
                     ) { seleccionado, onClick ->
                         AdminListaScreen(
                             onReporteClick = onClick,
@@ -246,8 +255,7 @@ fun AppNavigation(
                         dosPaneles = dosPaneles,
                         esAdmin = esAdmin,
                         usuarioId = usuarioId,
-                        onAbrirDetalle = abrirDetalle,
-                        onEditar = abrirEditar
+                        onAbrirDetalle = abrirDetalle
                     ) { seleccionado, onClick ->
                         ReportesCiudadScreen(
                             usuarioActualId = usuarioId,
@@ -314,17 +322,22 @@ private fun IconoMenu(item: ItemBarra, noLeidas: Int) {
 }
 
 // Celular: al tocar un reporte se abre el detalle en otra pantalla.
-// Pantalla grande: la lista y el detalle se ven lado a lado
+// Pantalla grande: la lista y el detalle se ven lado a lado (la lista no se pierde al abrir un reporte)
 @Composable
 private fun ListaConDetalle(
     dosPaneles: Boolean,
     esAdmin: Boolean,
     usuarioId: Int,
     onAbrirDetalle: (Int) -> Unit,
-    onEditar: (Int) -> Unit,
     lista: @Composable (seleccionado: Int?, onClick: (Int) -> Unit) -> Unit
 ) {
     var seleccionado by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editando by rememberSaveable { mutableStateOf(false) }
+
+    // Botón "atrás" en dos paneles: primero cierra la edición, luego el detalle
+    BackHandler(enabled = dosPaneles && seleccionado != null) {
+        if (editando) editando = false else seleccionado = null
+    }
 
     if (!dosPaneles) {
         lista(null, onAbrirDetalle)
@@ -332,21 +345,35 @@ private fun ListaConDetalle(
     }
 
     DosPaneles(
-        izquierda = { lista(seleccionado) { id -> seleccionado = id } },
+        izquierda = {
+            lista(seleccionado) { id ->
+                seleccionado = id
+                editando = false
+            }
+        },
         derecha = {
             val id = seleccionado
-            if (id == null) {
-                PanelSinSeleccion()
-            } else {
-                key(id) {
-                    DetalleReporteScreen(
-                        reporteId = id,
-                        esAdmin = esAdmin,
-                        usuarioActualId = usuarioId,
-                        onVolver = { seleccionado = null },
-                        onEditar = { onEditar(id) },
-                        mostrarVolver = false
-                    )
+            when {
+                id == null -> PanelSinSeleccion()
+                editando -> key(id) {
+                    ContenidoCentrado(anchoMaximo = 640.dp) {
+                        EditarReporteScreen(
+                            reporteId = id,
+                            onVolver = { editando = false }
+                        )
+                    }
+                }
+                else -> key(id) {
+                    ContenidoCentrado(anchoMaximo = 640.dp) {
+                        DetalleReporteScreen(
+                            reporteId = id,
+                            esAdmin = esAdmin,
+                            usuarioActualId = usuarioId,
+                            onVolver = { seleccionado = null },
+                            onEditar = { editando = true },
+                            mostrarVolver = false
+                        )
+                    }
                 }
             }
         }

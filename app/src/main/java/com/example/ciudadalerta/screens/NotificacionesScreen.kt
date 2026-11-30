@@ -41,7 +41,8 @@ import java.util.Locale
 @Composable
 fun NotificacionesScreen(
     notificacionViewModel: NotificacionViewModel,
-    onAbrirReporte: (Int) -> Unit
+    onAbrirReporte: (Int) -> Unit,
+    reporteSeleccionado: Int? = null
 ) {
     val items by notificacionViewModel.items.collectAsState()
     val formatoFecha = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
@@ -75,6 +76,7 @@ fun NotificacionesScreen(
                     NotificacionCard(
                         item = item,
                         fecha = formatoFecha.format(Date(item.notificacion.fecha)),
+                        seleccionada = item.notificacion.reporteId == reporteSeleccionado,
                         onClick = {
                             notificacionViewModel.marcarLeida(item.notificacion.id)
                             onAbrirReporte(item.notificacion.reporteId)
@@ -92,6 +94,7 @@ fun NotificacionesScreen(
 private fun NotificacionCard(
     item: NotificacionItem,
     fecha: String,
+    seleccionada: Boolean,
     onClick: () -> Unit,
     onEliminar: () -> Unit
 ) {
@@ -108,10 +111,10 @@ private fun NotificacionCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (notificacion.leida) {
-                MaterialTheme.colorScheme.surfaceVariant
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
+            containerColor = when {
+                seleccionada -> MaterialTheme.colorScheme.secondaryContainer
+                notificacion.leida -> MaterialTheme.colorScheme.surfaceVariant
+                else -> MaterialTheme.colorScheme.primaryContainer
             }
         )
     ) {

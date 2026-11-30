@@ -2,6 +2,7 @@ package com.example.ciudadalerta.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.example.ciudadalerta.R
 
@@ -40,6 +43,18 @@ fun rememberTamanoPantalla(): TamanoPantalla {
         else -> TamanoPantalla.EXPANDIDA
     }
 }
+
+// Pantalla con poco alto (por ejemplo un celular en horizontal): ahí no caben todos los botones
+// de un menú lateral, así que se queda la barra inferior.
+@Composable
+fun rememberAltoCompacto(): Boolean = LocalConfiguration.current.screenHeightDp < 480
+
+// Ancho mínimo para ver la lista y el detalle a la vez (menú lateral ~80dp + lista ~320dp + detalle ~320dp)
+private const val ANCHO_MINIMO_DOS_PANELES = 720
+
+@Composable
+fun rememberDosPaneles(): Boolean =
+    LocalConfiguration.current.screenWidthDp >= ANCHO_MINIMO_DOS_PANELES
 
 // Centra el contenido con un ancho máximo para que no se estire en pantallas grandes
 @Composable
@@ -59,24 +74,29 @@ fun ContenidoCentrado(
     }
 }
 
-// Lista a la izquierda y detalle a la derecha
+// Lista a la izquierda y detalle a la derecha (como el correo en una tablet).
+// La lista ocupa ~40% del ancho, pero siempre entre 320dp y 440dp: así no se estira en
+// pantallas muy anchas y el detalle recibe todo el espacio que sobra.
 @Composable
 fun DosPaneles(
     izquierda: @Composable () -> Unit,
     derecha: @Composable () -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .weight(0.42f)
-                .fillMaxHeight()
-        ) { izquierda() }
-        VerticalDivider()
-        Box(
-            modifier = Modifier
-                .weight(0.58f)
-                .fillMaxHeight()
-        ) { derecha() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val anchoLista = (maxWidth * 0.4f).coerceIn(320.dp, 440.dp)
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .width(anchoLista)
+                    .fillMaxHeight()
+            ) { izquierda() }
+            VerticalDivider()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) { derecha() }
+        }
     }
 }
 
